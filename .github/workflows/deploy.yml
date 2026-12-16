@@ -1,10 +1,12 @@
 # Publica o portfólio na raiz do domínio e embute os apps em suas rotas:
 # - /my-finance/ → repo VitorPiovezan/my-finance
 # - /hertz-wo/   → repo VitorPiovezan/hertz-wo
+# - /afasia-app/ → repo privado, branch live, lido com uma deploy key só de leitura
 #
 # Secrets necessários neste repo (Settings → Secrets and variables → Actions):
 # VITE_FIREBASE_* para my-finance
 # NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY para hertz-wo
+# AFASIA_APP_DEPLOY_KEY (secret), AFASIA_SUPABASE_URL e AFASIA_SUPABASE_KEY (variables) para afasia-app
 
 name: Deploy to GitHub Pages
 
@@ -97,6 +99,29 @@ jobs:
         run: |
           mkdir -p dist/hertz-wo
           cp -a .tmp-hertz-wo/out/. dist/hertz-wo/
+
+      - name: Checkout afasia-app
+        uses: actions/checkout@v4
+        with:
+          repository: VitorPiovezan/prosa
+          ref: live
+          ssh-key: ${{ secrets.AFASIA_APP_DEPLOY_KEY }}
+          persist-credentials: false
+          path: .tmp-afasia-app
+
+      - name: Build afasia-app
+        working-directory: .tmp-afasia-app
+        env:
+          VITE_SUPABASE_URL: ${{ vars.AFASIA_SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ vars.AFASIA_SUPABASE_KEY }}
+        run: |
+          test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_KEY"
+          npx -y -p node@22 -p pnpm@10 -c "pnpm install --frozen-lockfile && pnpm build"
+
+      - name: Embed afasia-app into site
+        run: |
+          mkdir -p dist/afasia-app
+          cp -a .tmp-afasia-app/dist/. dist/afasia-app/
 
       - uses: actions/upload-pages-artifact@v3
         with:
